@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Empty inline icon: stops the browser fetching /favicon.ico. -->
+    <link rel="icon" href="data:," />
+    <title>Automation News Explorer</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #eef4fb;
+        --surface: #ffffff;
+        --text: #16283d;
+        --dim: #5b718c;
+        --border: #d7e3f2;
+        --accent: #0b4a8f;
+        --on-accent: #ffffff;
+        --chip: #2f7fd0;
+        --radius: 12px;
+        --danger: #b3261e;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a1626;
+          --surface: #122539;
+          --text: #e8f1fa;
+          --dim: #93a9c4;
+          --border: #22384f;
+          --accent: #2f7fd0;
+          --on-accent: #ffffff;
+          --danger: #f2b8b5;
+        }
+      }
+
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+
+      /* Phone tap targets: at least 32px tall. */
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
+
+      /* ---------- Sticky filter header ---------- */
+      header {
+        position: sticky; top: 0; z-index: 20;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+      }
+      .wrap { max-width: 768px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+      .header-inner { padding-top: 12px; padding-bottom: 12px; }
+      .status-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .status-line { margin: 0; font-size: 14px; line-height: 20px; color: var(--dim); }
+      .btn-accent {
+        flex-shrink: 0; border: 0; cursor: pointer;
+        border-radius: 999px; padding: 6px 16px;
+        background: var(--accent); color: var(--on-accent);
+        font-size: 14px; font-weight: 600; font-family: inherit;
+      }
+      .btn-accent:disabled { opacity: 0.6; cursor: default; }
+      .reload-note { margin: 8px 0 0; font-size: 14px; color: var(--danger); }
+
+      .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+      .filter-grid label { display: block; }
+      .span-2 { grid-column: span 2; }
+      .field {
+        width: 100%; border: 1px solid var(--border); border-radius: 8px;
+        background: var(--bg); color: var(--text);
+        padding: 8px 12px; font-size: 16px; font-family: inherit;
+      }
+      select.field { padding: 8px; font-size: 14px; }
+      .field:disabled { opacity: 0.55; }
+
+      .pill-row { display: flex; gap: 8px; margin-top: 8px; }
+      .pill {
+        flex: 1; border: 0; cursor: pointer; border-radius: 999px;
+        padding: 6px 8px; font-size: 13px; font-weight: 500; font-family: inherit;
+        background: var(--bg); color: var(--dim);
+      }
+      .pill[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+      .pill:disabled { opacity: 0.55; cursor: default; }
+
+      .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+      .chip {
+        border: 1px solid var(--border); cursor: pointer; border-radius: 999px;
+        padding: 4px 10px; font-size: 12px; font-weight: 500; font-family: inherit;
+        background: var(--surface); color: var(--dim);
+      }
+      .chip[aria-pressed="true"] { background: var(--chip); border-color: var(--chip); color: #ffffff; }
+      .chip:disabled { opacity: 0.55; cursor: default; }
+      .clear-btn {
+        border: 0; background: none; cursor: pointer; border-radius: 999px;
+        padding: 4px 10px; font-size: 12px; font-weight: 600; font-family: inherit;
+        color: var(--accent); text-decoration: underline;
+      }
+
+      /* ---------- Main ---------- */
+      main .wrap { padding-bottom: 40px; }
+      .center-msg { padding: 40px 0; text-align: center; font-size: 14px; color: var(--dim); }
+      .error-box { padding: 40px 0; text-align: center; }
+      .error-box p { margin: 0 0 16px; font-size: 15px; line-height: 1.5; color: var(--text); }
+
+      /* ---------- Add news panel ---------- */
+      .panel {
+        margin-top: 16px; border: 1px solid var(--border); border-radius: var(--radius);
+        background: var(--surface);
+      }
+      .panel-toggle {
+        display: flex; width: 100%; align-items: center; justify-content: space-between;
+        padding: 12px 16px; background: none; border: 0; cursor: pointer; font-family: inherit;
+        text-align: left; border-radius: var(--radius);
+      }
+      .panel-toggle .panel-title { font-size: 15px; font-weight: 700; color: var(--accent); }
+      .panel-toggle .panel-state { font-size: 14px; color: var(--dim); }
+      .panel-body { border-top: 1px solid var(--border); padding: 12px 16px 16px; }
+      .panel-body label { display: block; font-size: 14px; font-weight: 500; }
+      .link-row { display: flex; gap: 8px; margin-top: 4px; }
+      .link-row .field { flex: 1; min-width: 0; }
+      .link-row .btn-accent { border-radius: 8px; }
+      .panel-msg { margin: 8px 0 0; font-size: 14px; }
+      .panel-msg.error { color: var(--danger); }
+      .panel-msg.note { color: var(--dim); line-height: 1.5; }
+      .link-box { display: flex; gap: 8px; margin-top: 10px; align-items: stretch; }
+      .link-box input {
+        flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 8px;
+        background: var(--bg); color: var(--text); padding: 8px 12px; font-size: 13px; font-family: inherit;
+      }
+      .btn-outline {
+        flex-shrink: 0; cursor: pointer; border-radius: 8px;
+        border: 1px solid var(--border); background: var(--surface); color: var(--accent);
+        padding: 6px 14px; font-size: 14px; font-weight: 600; font-family: inherit;
+      }
+
+      /* ---------- Groups & cards ---------- */
+      section.group { margin-top: 20px; }
+      .group-head {
+        margin: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent);
+        padding: 8px 12px; font-size: 15px; font-weight: 700; letter-spacing: 0.02em;
+      }
+      .group-head .count { margin-left: 8px; font-size: 12px; font-weight: 500; opacity: 0.8; }
+      .cards { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+
+      article.card {
+        display: flex; gap: 12px; padding: 12px;
+        border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface);
+      }
+      .card img {
+        width: 96px; height: 96px; flex-shrink: 0; border-radius: 6px; object-fit: cover;
+      }
+      @media (min-width: 640px) {
+        .card img { width: 128px; height: 112px; }
+      }
+      .card-body { min-width: 0; }
+      .card-title {
+        font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--text);
+        text-decoration: none; text-underline-offset: 2px; overflow-wrap: anywhere;
+      }
+      .card-title:hover { text-decoration: underline; }
+      .card-meta { margin: 2px 0 0; font-size: 12px; font-weight: 500; color: var(--dim); }
+      .card-summary {
+        margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: var(--text);
+        display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+      }
+      .card-tags { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px; }
+      .cat-pill {
+        border-radius: 999px; background: var(--chip); color: #ffffff;
+        padding: 2px 8px; font-size: 11px; font-weight: 600;
+      }
+      .tag-chip {
+        border-radius: 999px; border: 1px solid var(--border); background: var(--bg);
+        color: var(--dim); padding: 2px 8px; font-size: 11px; font-weight: 500;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap header-inner">
+        <div class="status-row">
+          <p class="status-line" id="statusLine" role="status">Loading…</p>
+          <button type="button" class="btn-accent" id="reloadBtn">Reload from sheet</button>
+        </div>
+        <p class="reload-note" id="reloadNote" role="alert" hidden></p>
+
+        <div class="filter-grid">
+          <label class="span-2">
+            <span class="sr-only">Search news</span>
+            <input class="field" id="searchInput" type="search" placeholder="Search title, company, topic…" aria-label="Search news" />
+          </label>
+          <label>
+            <span class="sr-only">Time window</span>
+            <select class="field" id="windowSelect" aria-label="Time window">
+              <option value="all">All time</option>
+              <option value="30d">Last 30 days</option>
+              <option value="90d">Last 3 months</option>
+              <option value="180d">Last 6 months</option>
+              <option value="365d">Last 12 months</option>
+            </select>
+          </label>
+          <label>
+            <span class="sr-only">Company</span>
+            <select class="field" id="companySelect" aria-label="Company">
+              <option value="all">All companies</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="pill-row" role="group" aria-label="Industry type" id="industryRow">
+          <button type="button" class="pill" data-industry="all" aria-pressed="true">All industries</button>
+          <button type="button" class="pill" data-industry="Home Appliances" aria-pressed="false">Home Appliances</button>
+          <button type="button" class="pill" data-industry="Car Manufacturer" aria-pressed="false">Cars</button>
+          <button type="button" class="pill" data-industry="Others" aria-pressed="false">Others</button>
+        </div>
+
+        <div class="chip-row" role="group" aria-label="Categories" id="categoryRow"></div>
+      </div>
+    </header>
+
+    <main>
+      <div class="wrap">
+        <section class="panel" aria-label="Add news by link">
+          <button type="button" class="panel-toggle" id="panelToggle" aria-expanded="false">
+            <span class="panel-title">+ Add news by link</span>
+            <span class="panel-state" id="panelState">Show</span>
+          </button>
+          <div class="panel-body" id="panelBody" hidden>
+            <label for="linkInput">Article link</label>
+            <div class="link-row">
+              <input class="field" id="linkInput" type="url" inputmode="url" placeholder="https://…" />
+              <button type="button" class="btn-accent" id="prepareBtn">Prepare link</button>
+            </div>
+            <p class="panel-msg" id="panelMsg" role="status" hidden></p>
+            <div class="link-box" id="linkBox" hidden>
+              <input id="linkOut" type="text" readonly aria-label="Link to send to Amelia" />
+              <button type="button" class="btn-outline" id="copyBtn">Copy link</button>
+            </div>
+          </div>
+        </section>
+
+        <div id="content"></div>
+      </div>
+    </main>
+
+    <script>
+      "use strict";
+
+      var SHEET_URL = "https://docs.google.com/spreadsheets/d/1mbvLN7TB_95-k7DuJsxAtA1NFc8gnbC6me7zKaxtMBM/gviz/tq?tqx=out:json&sheet=Automation%20News";
+
+      var AREA_COLUMNS = ["AGV", "Material Handling", "Load / Unload", "Vision", "Sub/Assembly", "Training", "Modularity"];
+
+      var CATEGORY_ORDER = ["Robotics", "AGV/AMR", "Vision & AI", "Humanoids", "Digital Twin", "Strategy & Investments", "Standards"];
+
+      var GROUPS = [
+        { key: "Home Appliances", label: "Home Appliances" },
+        { key: "Car Manufacturer", label: "Cars" },
+        { key: "Others", label: "Others" }
+      ];
+
+      var TIME_WINDOWS = { all: null, "30d": 30, "90d": 90, "180d": 180, "365d": 365 };
+
+      var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+      // Company harmonization: one canonical short name per company. The
+      // sheet's Company/Topic strings carry plant/product suffixes
+      // ("LG Electronics - Tennessee laundry plant", "Amazon Proteus"); the
+      // canonical name is the company segment with known families collapsed.
+      var COMPANY_ALIASES = [
+        [/^lg\b/i, "LG"],
+        [/^samsung\b/i, "Samsung"],
+        [/^ge appliances/i, "GE Appliances"],
+        [/^bsh\b/i, "BSH"],
+        [/^abb\b/i, "ABB"],
+        [/^amazon\b/i, "Amazon"],
+        [/^boston dynamics/i, "Boston Dynamics"],
+        [/^figure\b/i, "Figure AI"],
+        [/^ifr\b/i, "IFR"],
+        [/^hyundai\b/i, "Hyundai"],
+        [/^midea\b/i, "Midea"],
+        [/^hisense\b/i, "Hisense"],
+        [/^siemens\b/i, "Siemens"],
+        [/^schneider electric/i, "Schneider Electric"],
+        [/^rockwell automation/i, "Rockwell Automation"],
+        [/^agility\b/i, "Agility Robotics"],
+        [/^google deepmind/i, "Google DeepMind"],
+        [/^universal robots/i, "Universal Robots"],
+        [/^nvidia\b/i, "NVIDIA"],
+        [/^cognex\b/i, "Cognex"],
+        [/^omron\b/i, "OMRON"],
+        [/^fanuc\b/i, "FANUC"],
+        [/^doosan\b/i, "Doosan Robotics"],
+        [/^apptronik\b/i, "Apptronik"],
+        [/^gxo\b/i, "GXO"],
+        [/^general motors\b/i, "General Motors"],
+        [/^procter & gamble/i, "Procter & Gamble"],
+        [/^softbank\b/i, "SoftBank"],
+        [/^haier\b/i, "Haier"],
+        [/^electrolux\b/i, "Electrolux"],
+        [/^whirlpool\b/i, "Whirlpool"],
+        [/^arçelik/i, "Arçelik"],
+        [/^sub-zero/i, "Sub-Zero"],
+        [/^volvo\b/i, "Volvo Cars"]
+      ];
+
+      function canonicalCompany(companyTopic) {
+        var segment = String(companyTopic || "")
+          .split(/\s+\/\s+|\s+—\s+|\s+–\s+/)[0]
+          .split(/\s+-\s+/)[0]
+          .trim();
+        if (!segment) return "";
+        for (var i = 0; i < COMPANY_ALIASES.length; i++) {
+          if (COMPANY_ALIASES[i][0].test(segment)) return COMPANY_ALIASES[i][1];
+        }
+        return segment;
+      }
+
+      function esc(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function formatDate(iso) {
+        if (!iso) return "";
+        var parts = String(iso).split("-").map(Number);
+        var y = parts[0] || 0, m = parts[1] || 1, d = parts[2] || 1;
+        return (MONTHS[m - 1] || "") + " " + d + ", " + y;
+      }
+
+      function formatLoaded(when) {
+        return when.toLocaleString("en-US", {
+          month: "short", day: "numeric", year: "numeric",
+          hour: "numeric", minute: "2-digit"
+        });
+      }
+
+      function daysAgo(iso) {
+        var then = new Date(iso + "T00:00:00");
+        var now = new Date();
+        now.setHours(0, 0, 0, 0);
+        return Math.round((now.getTime() - then.getTime()) / 86400000);
+      }
+
+      // ---------- Sheet parsing ----------
+
+      function cellText(cell) {
+        if (!cell) return "";
+        if (cell.v == null) return "";
+        return String(cell.v);
+      }
+
+      function cellDate(cell) {
+        if (!cell) return "";
+        // Prefer the formatted "yyyy-mm-dd" value the sheet provides.
+        if (cell.f && /^\d{4}-\d{2}-\d{2}$/.test(cell.f)) return cell.f;
+        if (typeof cell.v === "string") {
+          var m = cell.v.match(/^Date\((\d+),(\d+),(\d+)\)/);
+          if (m) {
+            var mm = String(Number(m[2]) + 1), dd = String(Number(m[3]));
+            if (mm.length < 2) mm = "0" + mm;
+            if (dd.length < 2) dd = "0" + dd;
+            return m[1] + "-" + mm + "-" + dd;
+          }
+          if (/^\d{4}-\d{2}-\d{2}/.test(cell.v)) return cell.v.slice(0, 10);
+        }
+        return "";
+      }
+
+      function cellTrue(cell) {
+        if (!cell) return false;
+        if (cell.v === true) return true;
+        if (typeof cell.f === "string" && cell.f.toUpperCase() === "TRUE") return true;
+        if (typeof cell.v === "string" && cell.v.toUpperCase() === "TRUE") return true;
+        return false;
+      }
+
+      function parseSheet(text) {
+        var start = text.indexOf("{");
+        var end = text.lastIndexOf("}");
+        if (start < 0 || end <= start) throw new Error("Unexpected sheet response");
+        var data = JSON.parse(text.slice(start, end + 1));
+        var table = data && data.table;
+        if (!table || !table.cols || !table.rows) throw new Error("Unexpected sheet response");
+
+        // Map columns by header label; the FIRST occurrence of a label wins.
+        var colIndex = {};
+        table.cols.forEach(function (col, i) {
+          var label = (col && col.label) || "";
+          if (label && !(label in colIndex)) colIndex[label] = i;
+        });
+        function get(row, label) {
+          var idx = colIndex[label];
+          if (idx == null || !row.c) return null;
+          return row.c[idx] || null;
+        }
+
+        var items = [];
+        table.rows.forEach(function (row) {
+          var title = cellText(get(row, "Title")).trim();
+          if (!title) return;
+          var companyTopic = cellText(get(row, "Company/Topic")).trim();
+          var industryRaw = cellText(get(row, "Industry Type")).trim();
+          var industryType = (industryRaw === "Home Appliances" || industryRaw === "Car Manufacturer")
+            ? industryRaw : "Others";
+          var tags = [];
+          AREA_COLUMNS.forEach(function (area) {
+            if (cellTrue(get(row, area))) tags.push(area);
+          });
+          items.push({
+            date: cellDate(get(row, "Date")),
+            title: title,
+            source: cellText(get(row, "Source")).trim(),
+            companyTopic: companyTopic,
+            company: canonicalCompany(companyTopic || title),
+            category: cellText(get(row, "Category")).trim(),
+            industryType: industryType,
+            region: cellText(get(row, "Region")).trim(),
+            summary: cellText(get(row, "Summary")).trim(),
+            link: cellText(get(row, "Link")).trim(),
+            imageUrl: cellText(get(row, "Image URL")).trim(),
+            tags: tags
+          });
+        });
+        return items;
+      }
+
+      // ---------- State ----------
+
+      var state = {
+        items: [],
+        loadedAt: null,
+        loading: false,
+        loadError: false,
+        search: "",
+        windowKey: "all",
+        industry: "all",
+        company: "all",
+        cats: {}
+      };
+
+      var els = {
+        status: document.getElementById("statusLine"),
+        reloadBtn: document.getElementById("reloadBtn"),
+        reloadNote: document.getElementById("reloadNote"),
+        search: document.getElementById("searchInput"),
+        windowSelect: document.getElementById("windowSelect"),
+        companySelect: document.getElementById("companySelect"),
+        industryRow: document.getElementById("industryRow"),
+        categoryRow: document.getElementById("categoryRow"),
+        content: document.getElementById("content")
+      };
+
+      function filteredItems() {
+        var q = state.search.trim().toLowerCase();
+        var days = TIME_WINDOWS[state.windowKey];
+        var catKeys = Object.keys(state.cats);
+        return state.items.filter(function (i) {
+          if (days != null && (!i.date || daysAgo(i.date) > days)) return false;
+          if (state.industry !== "all" && i.industryType !== state.industry) return false;
+          if (state.company !== "all" && i.company !== state.company) return false;
+          if (catKeys.length > 0 && !state.cats[i.category]) return false;
+          if (q && (i.title + " " + i.summary + " " + i.companyTopic + " " + i.source).toLowerCase().indexOf(q) < 0) return false;
+          return true;
+        });
+      }
+
+      function hasFilters() {
+        return state.search.trim() !== "" || state.windowKey !== "all" ||
+          state.industry !== "all" || state.company !== "all" ||
+          Object.keys(state.cats).length > 0;
+      }
+
+      // ---------- Rendering ----------
+
+      function renderStatus(shown) {
+        if (state.loading && state.items.length === 0) {
+          els.status.textContent = "Loading…";
+          return;
+        }
+        if (state.loadedAt) {
+          els.status.textContent = shown + " of " + state.items.length +
+            " items · Live from sheet · loaded " + formatLoaded(state.loadedAt);
+        }
+      }
+
+      function renderCompanies() {
+        var seen = {};
+        state.items.forEach(function (i) { if (i.company) seen[i.company] = true; });
+        var names = Object.keys(seen).sort(function (a, b) { return a.localeCompare(b); });
+        var html = '<option value="all">All companies</option>';
+        names.forEach(function (n) {
+          html += '<option value="' + esc(n) + '"' + (state.company === n ? " selected" : "") + ">" + esc(n) + "</option>";
+        });
+        els.companySelect.innerHTML = html;
+        if (state.company !== "all" && !seen[state.company]) {
+          state.company = "all";
+          els.companySelect.value = "all";
+        }
+      }
+
+      function renderCategories() {
+        var present = {};
+        state.items.forEach(function (i) { if (i.category) present[i.category] = true; });
+        var ordered = CATEGORY_ORDER.filter(function (c) { return present[c]; });
+        Object.keys(present).forEach(function (c) {
+          if (ordered.indexOf(c) < 0) ordered.push(c);
+        });
+        var html = "";
+        ordered.forEach(function (c) {
+          html += '<button type="button" class="chip" data-cat="' + esc(c) + '" aria-pressed="' +
+            (state.cats[c] ? "true" : "false") + '">' + esc(c) + "</button>";
+        });
+        if (hasFilters()) {
+          html += '<button type="button" class="clear-btn" id="clearFiltersBtn">Clear filters</button>';
+        }
+        els.categoryRow.innerHTML = html;
+        var clearBtn = document.getElementById("clearFiltersBtn");
+        if (clearBtn) clearBtn.addEventListener("click", clearFilters);
+        Array.prototype.forEach.call(els.categoryRow.querySelectorAll("[data-cat]"), function (btn) {
+          btn.addEventListener("click", function () {
+            var c = btn.getAttribute("data-cat");
+            if (state.cats[c]) delete state.cats[c]; else state.cats[c] = true;
+            render();
+          });
+        });
+      }
+
+      function cardHtml(item) {
+        var metaParts = [];
+        var dateStr = formatDate(item.date);
+        if (dateStr) metaParts.push(dateStr);
+        if (item.source) metaParts.push(item.source);
+        if (item.company) metaParts.push(item.company);
+        if (item.region) metaParts.push(item.region);
+        var meta = metaParts.join(" · ");
+        var tags = "";
+        if (item.category) tags += '<span class="cat-pill">' + esc(item.category) + "</span>";
+        item.tags.forEach(function (t) {
+          tags += '<span class="tag-chip">' + esc(t) + "</span>";
+        });
+        var img = "";
+        if (item.imageUrl) {
+          img = '<img src="' + esc(item.imageUrl) + '" alt="" loading="lazy" onerror="this.remove()" />';
+        }
+        var titleHtml = item.link
+          ? '<a class="card-title" href="' + esc(item.link) + '" target="_blank" rel="noreferrer noopener">' + esc(item.title) + "</a>"
+          : '<span class="card-title">' + esc(item.title) + "</span>";
+        return '<article class="card">' + img +
+          '<div class="card-body">' + titleHtml +
+          '<p class="card-meta">' + esc(meta) + "</p>" +
+          (item.summary ? '<p class="card-summary">' + esc(item.summary) + "</p>" : "") +
+          (tags ? '<p class="card-tags">' + tags + "</p>" : "") +
+          "</div></article>";
+      }
+
+      function renderContent() {
+        if (state.loading && state.items.length === 0) {
+          els.content.innerHTML = '<p class="center-msg">Loading the news…</p>';
+          return;
+        }
+        if (state.loadError && state.items.length === 0) {
+          els.content.innerHTML =
+            '<div class="error-box">' +
+            "<p>Could not load the sheet — check your connection and that the sheet is shared by link</p>" +
+            '<button type="button" class="btn-accent" id="retryBtn">Retry</button>' +
+            "</div>";
+          document.getElementById("retryBtn").addEventListener("click", function () { loadSheet(); });
+          return;
+        }
+        var filtered = filteredItems();
+        if (state.items.length > 0 && filtered.length === 0) {
+          els.content.innerHTML = '<p class="center-msg">No items match these filters. Try widening the time window or clearing a filter.</p>';
+          return;
+        }
+        var html = "";
+        GROUPS.forEach(function (g) {
+          var groupItems = filtered.filter(function (i) { return i.industryType === g.key; });
+          if (groupItems.length === 0) return;
+          html += '<section class="group" aria-label="' + esc(g.label) + '">' +
+            '<h2 class="group-head">' + esc(g.label) +
+            '<span class="count">' + groupItems.length + (groupItems.length === 1 ? " item" : " items") + "</span></h2>" +
+            '<div class="cards">';
+          groupItems.forEach(function (item) { html += cardHtml(item); });
+          html += "</div></section>";
+        });
+        els.content.innerHTML = html;
+      }
+
+      function render() {
+        renderStatus(filteredItems().length);
+        renderCategories();
+        renderContent();
+      }
+
+      function clearFilters() {
+        state.search = "";
+        state.windowKey = "all";
+        state.industry = "all";
+        state.company = "all";
+        state.cats = {};
+        els.search.value = "";
+        els.windowSelect.value = "all";
+        els.companySelect.value = "all";
+        Array.prototype.forEach.call(els.industryRow.querySelectorAll("[data-industry]"), function (btn) {
+          btn.setAttribute("aria-pressed", btn.getAttribute("data-industry") === "all" ? "true" : "false");
+        });
+        render();
+      }
+
+      // ---------- Loading ----------
+
+      function loadSheet() {
+        if (state.loading) return;
+        state.loading = true;
+        state.loadError = false;
+        els.reloadNote.hidden = true;
+        els.reloadBtn.disabled = true;
+        els.reloadBtn.textContent = "Loading…";
+        render();
+        fetch(SHEET_URL)
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.text();
+          })
+          .then(function (text) {
+            state.items = parseSheet(text);
+            state.loadedAt = new Date();
+            state.loading = false;
+            els.reloadBtn.disabled = false;
+            els.reloadBtn.textContent = "Reload from sheet";
+            renderCompanies();
+            render();
+          })
+          .catch(function () {
+            state.loading = false;
+            els.reloadBtn.disabled = false;
+            els.reloadBtn.textContent = "Reload from sheet";
+            if (state.items.length === 0) {
+              state.loadError = true;
+              els.status.textContent = "Could not load the sheet";
+            } else {
+              els.reloadNote.textContent = "Could not reload from the sheet — showing the last loaded items.";
+              els.reloadNote.hidden = false;
+            }
+            render();
+          });
+      }
+
+      // ---------- Filter events ----------
+
+      els.search.addEventListener("input", function () {
+        state.search = els.search.value;
+        render();
+      });
+      els.windowSelect.addEventListener("change", function () {
+        state.windowKey = els.windowSelect.value;
+        render();
+      });
+      els.companySelect.addEventListener("change", function () {
+        state.company = els.companySelect.value;
+        render();
+      });
+      Array.prototype.forEach.call(els.industryRow.querySelectorAll("[data-industry]"), function (btn) {
+        btn.addEventListener("click", function () {
+          state.industry = btn.getAttribute("data-industry");
+          Array.prototype.forEach.call(els.industryRow.querySelectorAll("[data-industry]"), function (b) {
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+          });
+          render();
+        });
+      });
+      els.reloadBtn.addEventListener("click", loadSheet);
+
+      // ---------- Add news by link (standalone) ----------
+
+      var panelToggle = document.getElementById("panelToggle");
+      var panelBody = document.getElementById("panelBody");
+      var panelState = document.getElementById("panelState");
+      var linkInput = document.getElementById("linkInput");
+      var prepareBtn = document.getElementById("prepareBtn");
+      var panelMsg = document.getElementById("panelMsg");
+      var linkBox = document.getElementById("linkBox");
+      var linkOut = document.getElementById("linkOut");
+      var copyBtn = document.getElementById("copyBtn");
+
+      panelToggle.addEventListener("click", function () {
+        var open = panelBody.hidden;
+        panelBody.hidden = !open;
+        panelToggle.setAttribute("aria-expanded", open ? "true" : "false");
+        panelState.textContent = open ? "Hide" : "Show";
+        if (open) linkInput.focus();
+      });
+
+      function normalizeLink(u) {
+        return String(u || "").trim().replace(/\/+$/, "").toLowerCase();
+      }
+
+      prepareBtn.addEventListener("click", function () {
+        var link = linkInput.value.trim();
+        panelMsg.hidden = false;
+        linkBox.hidden = true;
+        copyBtn.textContent = "Copy link";
+        if (!link) {
+          panelMsg.className = "panel-msg error";
+          panelMsg.textContent = "Paste an article link first.";
+          return;
+        }
+        var norm = normalizeLink(link);
+        var dup = state.items.some(function (i) { return normalizeLink(i.link) === norm; });
+        if (dup) {
+          panelMsg.className = "panel-msg error";
+          panelMsg.textContent = "That link is already in the sheet.";
+          return;
+        }
+        panelMsg.className = "panel-msg note";
+        panelMsg.textContent = "This standalone file can't save to the sheet by itself. Send the link below to Amelia (in Muse) — she will fetch the article, classify it and catalog it in the sheet, and it will show up here on the next load.";
+        linkOut.value = link;
+        linkBox.hidden = false;
+      });
+
+      copyBtn.addEventListener("click", function () {
+        var link = linkOut.value;
+        function done() { copyBtn.textContent = "Copied ✓"; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(done, function () {
+            linkOut.select();
+            try { document.execCommand("copy"); done(); } catch (e) { /* leave label unchanged */ }
+          });
+        } else {
+          linkOut.select();
+          try { document.execCommand("copy"); done(); } catch (e) { /* leave label unchanged */ }
+        }
+      });
+
+      // ---------- Go ----------
+
+      loadSheet();
+    </script>
+  </body>
+</html>
