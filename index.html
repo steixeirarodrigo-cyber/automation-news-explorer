@@ -153,11 +153,18 @@
       .panel-msg { margin: 8px 0 0; font-size: 13px; }
       .panel-msg.error { color: var(--danger); }
       .panel-msg.note { color: var(--dim); line-height: 1.5; }
-      .link-box { display: flex; gap: 8px; margin-top: 10px; align-items: stretch; }
-      .link-box input {
-        flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 8px;
-        background: var(--bg); color: var(--text); padding: 8px 12px; font-size: 13px; font-family: inherit;
+      .stored-title { margin: 12px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--dim); }
+      .stored-list { list-style: none; margin: 0; padding: 0; }
+      .stored-list li { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+      .stored-list a {
+        flex: 1; min-width: 0; font-size: 12.5px; color: var(--accent, #2f7fd0);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
+      .stored-x {
+        border: none; background: none; color: var(--dim); font-size: 15px; line-height: 1;
+        cursor: pointer; padding: 2px 4px; font-family: inherit;
+      }
+      .stored-note { margin: 6px 0 0; font-size: 12px; color: var(--dim); line-height: 1.45; }
 
       /* ---------- Groups, month dividers & cards ---------- */
       .center-msg { padding: 40px 0; text-align: center; font-size: 14px; color: var(--dim); }
@@ -276,12 +283,13 @@
             <label for="linkInput">Article link</label>
             <div class="link-row">
               <input class="field" id="linkInput" type="url" inputmode="url" placeholder="https://…" />
-              <button type="button" class="btn-accent" id="prepareBtn">Prepare</button>
+              <button type="button" class="btn-accent" id="addBtn">Add</button>
             </div>
             <p class="panel-msg" id="panelMsg" role="status" hidden></p>
-            <div class="link-box" id="linkBox" hidden>
-              <input id="linkOut" type="text" readonly aria-label="Link to send to Amelia" />
-              <button type="button" class="btn-outline" id="copyBtn">Copy link</button>
+            <div id="storedWrap" hidden>
+              <p class="stored-title">Stored links</p>
+              <ul class="stored-list" id="storedList"></ul>
+              <p class="stored-note">Checked daily — cataloged links appear in the news list.</p>
             </div>
           </div>
         </div>
@@ -821,55 +829,98 @@
       });
       els.clearBtn.addEventListener("click", clearFilters);
 
-      // ---------- Add news by link (standalone) ----------
+      // ---------- Add news by link: store into the Link Inbox ----------
+
+      var FORM_POST = "https://docs.google.com/forms/d/e/1FAIpQLSdRS45T09q2z1UVJdsrUv64BW9pu1vIxi84szodngA7ofFM4g/formResponse";
+      var FORM_ENTRY = "entry.546127808";
+      var STORE_KEY = "ane_stored_links";
 
       var linkInput = document.getElementById("linkInput");
-      var prepareBtn = document.getElementById("prepareBtn");
+      var addBtn = document.getElementById("addBtn");
       var panelMsg = document.getElementById("panelMsg");
-      var linkBox = document.getElementById("linkBox");
-      var linkOut = document.getElementById("linkOut");
-      var copyBtn = document.getElementById("copyBtn");
+      var storedWrap = document.getElementById("storedWrap");
+      var storedList = document.getElementById("storedList");
 
       function normalizeLink(u) {
         return String(u || "").trim().replace(/\/+$/, "").toLowerCase();
       }
 
-      prepareBtn.addEventListener("click", function () {
+      function storedLinks() {
+        try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+        catch (e) { return []; }
+      }
+
+      function saveStored(list) {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch (e) { /* storage unavailable */ }
+      }
+
+      function renderStored() {
+        var list = storedLinks();
+        storedWrap.hidden = list.length === 0;
+        storedList.innerHTML = "";
+        list.forEach(function (link) {
+          var li = document.createElement("li");
+          var a = document.createElement("a");
+          a.href = link;
+          a.target = "_blank";
+          a.rel = "noopener";
+          a.textContent = link.replace(/^https?:\/\//, "");
+          var x = document.createElement("button");
+          x.type = "button";
+          x.className = "stored-x";
+          x.textContent = "×";
+          x.title = "Remove";
+          x.setAttribute("aria-label", "Remove stored link");
+          x.addEventListener("click", function () {
+            saveStored(storedLinks().filter(function (l) { return l !== link; }));
+            renderStored();
+          });
+          li.appendChild(a);
+          li.appendChild(x);
+          storedList.appendChild(li);
+        });
+      }
+
+      addBtn.addEventListener("click", function () {
         var link = linkInput.value.trim();
         panelMsg.hidden = false;
-        linkBox.hidden = true;
-        copyBtn.textContent = "Copy link";
         if (!link) {
           panelMsg.className = "panel-msg error";
           panelMsg.textContent = "Paste an article link first.";
           return;
         }
         var norm = normalizeLink(link);
-        var dup = state.items.some(function (i) { return normalizeLink(i.link) === norm; });
+        var dup = state.items.some(function (it) { return normalizeLink(it.link) === norm; });
         if (dup) {
           panelMsg.className = "panel-msg error";
-          panelMsg.textContent = "That link is already in the sheet.";
+          panelMsg.textContent = "That link is already in the news.";
           return;
         }
-        panelMsg.className = "panel-msg note";
-        panelMsg.textContent = "This standalone file can't save to the sheet by itself. Send the link below to Amelia (in Muse) — she will fetch the article, classify it and catalog it in the sheet, and it will show up here on the next load.";
-        linkOut.value = link;
-        linkBox.hidden = false;
+        if (storedLinks().some(function (l) { return normalizeLink(l) === norm; })) {
+          panelMsg.className = "panel-msg error";
+          panelMsg.textContent = "That link is already stored.";
+          return;
+        }
+        addBtn.disabled = true;
+        var body = new URLSearchParams();
+        body.set(FORM_ENTRY, link);
+        fetch(FORM_POST, { method: "POST", mode: "no-cors", body: body }).then(function () {
+          var list = storedLinks();
+          list.unshift(link);
+          saveStored(list);
+          renderStored();
+          linkInput.value = "";
+          panelMsg.className = "panel-msg note";
+          panelMsg.textContent = "Stored — it will be cataloged into the news.";
+          addBtn.disabled = false;
+        }, function () {
+          panelMsg.className = "panel-msg error";
+          panelMsg.textContent = "Could not store the link — check your connection and try again.";
+          addBtn.disabled = false;
+        });
       });
 
-      copyBtn.addEventListener("click", function () {
-        var link = linkOut.value;
-        function done() { copyBtn.textContent = "Copied ✓"; }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(link).then(done, function () {
-            linkOut.select();
-            try { document.execCommand("copy"); done(); } catch (e) { /* leave label unchanged */ }
-          });
-        } else {
-          linkOut.select();
-          try { document.execCommand("copy"); done(); } catch (e) { /* leave label unchanged */ }
-        }
-      });
+      renderStored();
 
       // ---------- Go ----------
 
