@@ -208,33 +208,6 @@
         color: var(--dim); padding: 2px 8px; font-size: 11px; font-weight: 500;
       }
 
-      /* ---------- Print bulletin (PDF Bulletin button) ---------- */
-      #printBulletin { display: none; }
-      @media print {
-        body { background: #ffffff; }
-        .layout { display: none !important; }
-        #printBulletin { display: block; color: #16283d; font-family: Arial, Helvetica, sans-serif; }
-        #printBulletin h1 { font-size: 20px; color: #0b4a8f; margin: 0 0 2px; }
-        #printBulletin .b-sub { font-size: 11px; color: #5b718c; margin: 0 0 14px; }
-        #printBulletin h2 {
-          font-size: 13px; color: #ffffff; background: #0b4a8f; border-radius: 4px;
-          padding: 5px 9px; margin: 16px 0 8px; letter-spacing: 0.03em;
-        }
-        #printBulletin .b-month {
-          font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-          color: #5b718c; border-bottom: 1px solid #d7e3f2; padding-bottom: 2px; margin: 10px 0 6px;
-        }
-        #printBulletin .b-card { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #eef4fb; page-break-inside: avoid; }
-        #printBulletin .b-card img { width: 84px; height: 64px; object-fit: cover; border-radius: 4px; }
-        #printBulletin .b-title { font-size: 12.5px; font-weight: 700; color: #16283d; text-decoration: none; }
-        #printBulletin .b-pill {
-          display: inline-block; border-radius: 999px; background: #2f7fd0; color: #ffffff;
-          padding: 1px 7px; font-size: 9.5px; font-weight: 700; margin-left: 6px; vertical-align: 1px;
-        }
-        #printBulletin .b-meta { font-size: 10px; color: #5b718c; margin: 1px 0 0; }
-        #printBulletin .b-sum { font-size: 11px; line-height: 1.45; margin: 2px 0 0; color: #16283d; }
-        #printBulletin .b-read { font-size: 10.5px; color: #0b4a8f; }
-      }
     </style>
   </head>
   <body>
@@ -242,7 +215,6 @@
       <!-- LEFT SIDEBAR -->
       <aside class="sidebar" id="sidebarLeft">
         <div class="side-block">
-          <button type="button" class="btn-accent" id="pdfBtn">PDF Bulletin — download</button>
           <p class="status-line" id="statusLine" role="status" style="margin-top:10px;">Loading…</p>
           <p class="reload-note" id="reloadNote" role="alert" hidden></p>
         </div>
@@ -315,8 +287,6 @@
         </div>
       </aside>
     </div>
-
-    <div id="printBulletin" aria-hidden="true"></div>
 
     <script>
       "use strict";
@@ -548,9 +518,7 @@
         categoryPareto: document.getElementById("categoryPareto"),
         industryRow: document.getElementById("industryRow"),
         clearBtn: document.getElementById("clearFiltersBtn"),
-        pdfBtn: document.getElementById("pdfBtn"),
-        content: document.getElementById("content"),
-        bulletin: document.getElementById("printBulletin")
+        content: document.getElementById("content")
       };
 
       // Filtering with one dimension optionally skipped — the Pareto counts
@@ -794,63 +762,6 @@
         });
         render();
       }
-
-      // ---------- PDF Bulletin (print view of the active filter) ----------
-
-      function buildBulletin() {
-        var filtered = filteredItems();
-        var now = new Date();
-        var filterBits = [];
-        if (state.windowKey !== "all") filterBits.push(els.windowSelect.options[els.windowSelect.selectedIndex].text);
-        if (state.industry !== "all") filterBits.push(state.industry === "Car Manufacturer" ? "Cars" : state.industry);
-        if (state.company !== "all") filterBits.push(state.company);
-        var catKeys = Object.keys(state.cats);
-        if (catKeys.length) filterBits.push(catKeys.join(", "));
-        if (state.search.trim()) filterBits.push('"' + state.search.trim() + '"');
-        var html = "<h1>Industry Automation News — Bulletin</h1>" +
-          '<p class="b-sub">' + filtered.length + " of " + state.items.length + " items" +
-          (filterBits.length ? " · Filter: " + esc(filterBits.join(" · ")) : " · All news") +
-          " · Generated " + esc(formatLoaded(now)) + "</p>";
-        GROUPS.forEach(function (g) {
-          var groupItems = filtered.filter(function (i) { return i.industryType === g.key; });
-          if (groupItems.length === 0) return;
-          html += "<h2>" + esc(g.label) + " — " + groupItems.length + "</h2>";
-          var lastMonth = null;
-          groupItems.forEach(function (item) {
-            var mk = monthKey(item.date);
-            if (mk !== lastMonth) {
-              html += '<p class="b-month">' + esc(monthLabel(mk)) + "</p>";
-              lastMonth = mk;
-            }
-            var metaParts = [];
-            var d = formatDate(item.date);
-            if (d) metaParts.push(d);
-            if (item.source) metaParts.push(item.source);
-            if (item.company) metaParts.push(item.company);
-            if (item.region) metaParts.push(item.region);
-            html += '<div class="b-card">' +
-              (item.imageUrl ? '<img src="' + esc(item.imageUrl) + '" alt="" onerror="this.remove()" />' : "") +
-              "<div>" +
-              (item.link
-                ? '<a class="b-title" href="' + esc(item.link) + '">' + esc(item.title) + "</a>"
-                : '<span class="b-title">' + esc(item.title) + "</span>") +
-              (item.category ? '<span class="b-pill">' + esc(item.category) + "</span>" : "") +
-              '<p class="b-meta">' + esc(metaParts.join(" · ")) + "</p>" +
-              (item.summary ? '<p class="b-sum">' + esc(item.summary) + "</p>" : "") +
-              (item.link ? '<a class="b-read" href="' + esc(item.link) + '">Read the article</a>' : "") +
-              "</div></div>";
-          });
-        });
-        if (filtered.length === 0) {
-          html += "<p>No items match the active filter.</p>";
-        }
-        els.bulletin.innerHTML = html;
-      }
-
-      els.pdfBtn.addEventListener("click", function () {
-        buildBulletin();
-        window.print();
-      });
 
       // ---------- Loading ----------
 
