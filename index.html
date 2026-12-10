@@ -300,6 +300,7 @@
       "use strict";
 
       var SHEET_URL = "https://docs.google.com/spreadsheets/d/1mbvLN7TB_95-k7DuJsxAtA1NFc8gnbC6me7zKaxtMBM/gviz/tq?tqx=out:json&headers=1&sheet=Automation%20News";
+      var INBOX_URL = "https://docs.google.com/spreadsheets/d/1mbvLN7TB_95-k7DuJsxAtA1NFc8gnbC6me7zKaxtMBM/gviz/tq?tqx=out:json&headers=1&sheet=Link%20Inbox";
 
       var AREA_COLUMNS = ["AGV", "Material Handling", "Load / Unload", "Vision", "Sub/Assembly", "Training", "Modularity"];
 
@@ -790,6 +791,8 @@
             state.loading = false;
             renderCompanySelect();
             render();
+            pruneStored();
+            pruneStoredFromInbox();
           })
           .catch(function () {
             state.loading = false;
@@ -879,6 +882,70 @@
           li.appendChild(x);
           storedList.appendChild(li);
         });
+      }
+
+      // Forgiving comparison key for auto-cleaning: ignores protocol,
+      // a leading "www.", a trailing slash and host letter case;
+      // host+path+query must otherwise match.
+      function linkKey(u) {
+        var s = String(u || "").trim()
+          .replace(/^https?:\/\//i, "")
+          .replace(/^www\./i, "")
+          .replace(/\/+$/, "");
+        var slash = s.indexOf("/");
+        if (slash < 0) return s.toLowerCase();
+        return s.slice(0, slash).toLowerCase() + s.slice(slash);
+      }
+
+      // Drop stored links the daily routine has already processed:
+      // anything cataloged into the news, plus any extra processed
+      // keys passed in (from the Link Inbox tab).
+      function pruneStored(extraKeys) {
+        var done = {};
+        state.items.forEach(function (it) { if (it.link) done[linkKey(it.link)] = true; });
+        (extraKeys || []).forEach(function (k) { done[k] = true; });
+        var list = storedLinks();
+        var kept = list.filter(function (l) { return !done[linkKey(l)]; });
+        if (kept.length !== list.length) {
+          saveStored(kept);
+          renderStored();
+        }
+      }
+
+      // Links the routine marked with any status in the Link Inbox
+      // (Cataloged, Test — ignore, Could not read…) are done too.
+      // Best-effort: any failure is skipped silently.
+      function pruneStoredFromInbox() {
+        fetch(INBOX_URL)
+          .then(function (res) {
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            return res.text();
+          })
+          .then(function (text) {
+            var start = text.indexOf("{");
+            var end = text.lastIndexOf("}");
+            if (start < 0 || end <= start) return;
+            var data = JSON.parse(text.slice(start, end + 1));
+            var table = data && data.table;
+            if (!table || !table.cols || !table.rows) return;
+            var linkIdx = -1;
+            var statusIdx = -1;
+            table.cols.forEach(function (col, i) {
+              var label = (col && col.label) || "";
+              if (label === "Link" && linkIdx < 0) linkIdx = i;
+              if (label === "Status" && statusIdx < 0) statusIdx = i;
+            });
+            if (linkIdx < 0 || statusIdx < 0) return;
+            var keys = [];
+            table.rows.forEach(function (row) {
+              if (!row.c) return;
+              var link = cellText(row.c[linkIdx]).trim();
+              var status = cellText(row.c[statusIdx]).trim();
+              if (link && status) keys.push(linkKey(link));
+            });
+            if (keys.length) pruneStored(keys);
+          })
+          .catch(function () { /* inbox check is optional — ignore failures */ });
       }
 
       addBtn.addEventListener("click", function () {
