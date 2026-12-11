@@ -230,6 +230,7 @@
       }
       .card-tags { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px; }
       .cat-pill { border-radius: 999px; background: var(--chip); color: #ffffff; padding: 2px 8px; font-size: 11px; font-weight: 600; }
+      .ind-pill { border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); padding: 2px 8px; font-size: 11px; font-weight: 600; }
       .tag-chip {
         border-radius: 999px; border: 1px solid var(--border); background: var(--bg);
         color: var(--dim); padding: 2px 8px; font-size: 11px; font-weight: 500;
@@ -705,7 +706,7 @@
         els.clearBtn.hidden = !hasFilters();
       }
 
-      function cardHtml(item) {
+      function cardHtml(item, showIndustry) {
         var metaParts = [];
         var dateStr = formatDate(item.date);
         if (dateStr) metaParts.push(dateStr);
@@ -714,6 +715,9 @@
         if (item.region) metaParts.push(item.region);
         var meta = metaParts.join(" · ");
         var tags = "";
+        // Flat (ungrouped) view only: show the industry label alongside the
+        // category labels, since there is no group heading for context.
+        if (showIndustry && item.industryType) tags += '<span class="ind-pill">' + esc(item.industryType) + "</span>";
         if (item.category) tags += '<span class="cat-pill">' + esc(item.category) + "</span>";
         item.tags.forEach(function (t) {
           tags += '<span class="tag-chip">' + esc(t) + "</span>";
@@ -733,7 +737,7 @@
           "</div></article>";
       }
 
-      function groupCardsHtml(groupItems) {
+      function groupCardsHtml(groupItems, showIndustry) {
         // Soft month divider lines inside the group, newest month first.
         var html = "";
         var lastMonth = null;
@@ -743,7 +747,7 @@
             html += '<div class="month-divider">' + esc(monthLabel(mk)) + "</div>";
             lastMonth = mk;
           }
-          html += cardHtml(item);
+          html += cardHtml(item, showIndustry);
         });
         return html;
       }
@@ -770,7 +774,7 @@
         if (!state.groupByIndustry) {
           // Flat view (default): one list of the filtered items, newest
           // first (sheet order), month dividers only — no group headings.
-          els.content.innerHTML = '<div class="cards">' + groupCardsHtml(filtered) + "</div>";
+          els.content.innerHTML = '<div class="cards">' + groupCardsHtml(filtered, true) + "</div>";
           return;
         }
         var html = "";
