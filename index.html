@@ -76,10 +76,10 @@
 
       .side-block {
         border: 1px solid var(--border); border-radius: var(--radius);
-        background: var(--surface); padding: 12px 14px;
+        background: var(--surface); padding: 10px 12px;
       }
       .side-title {
-        margin: 0 0 8px; font-size: 12px; font-weight: 700;
+        margin: 0 0 6px; font-size: 12px; font-weight: 700;
         letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim);
       }
       .status-line { margin: 0; font-size: 13px; line-height: 1.5; color: var(--dim); }
@@ -114,14 +114,14 @@
       .pareto-row {
         position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px;
         width: 100%; border: 0; background: none; cursor: pointer; font-family: inherit;
-        padding: 5px 8px; border-radius: 6px; text-align: left; overflow: hidden;
+        padding: 2px 8px; border-radius: 6px; text-align: left; overflow: hidden;
       }
       .pareto-row .bar {
         position: absolute; left: 0; top: 0; bottom: 0;
         background: var(--chip); opacity: 0.14; border-radius: 6px;
       }
       .pareto-row .pname {
-        position: relative; font-size: 13px; font-weight: 500; color: var(--text);
+        position: relative; font-size: 12px; font-weight: 500; color: var(--text);
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       .pareto-row .pcount { position: relative; font-size: 12px; font-weight: 600; color: var(--dim); flex-shrink: 0; }
@@ -607,8 +607,7 @@
           return;
         }
         if (state.loadedAt) {
-          els.status.textContent = shown + " of " + state.items.length +
-            " items · loaded " + formatLoaded(state.loadedAt);
+          els.status.textContent = shown + " of " + state.items.length + " items";
         }
       }
 
