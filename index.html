@@ -76,7 +76,7 @@
 
       .side-block {
         border: 1px solid var(--border); border-radius: var(--radius);
-        background: var(--surface); padding: 10px 12px;
+        background: var(--surface); padding: 8px 12px;
       }
       .side-title {
         margin: 0 0 6px; font-size: 12px; font-weight: 700;
@@ -101,20 +101,20 @@
       .field {
         width: 100%; border: 1px solid var(--border); border-radius: 8px;
         background: var(--bg); color: var(--text);
-        padding: 8px 12px; font-size: 16px; font-family: inherit;
+        padding: 6px 12px; font-size: 16px; font-family: inherit;
       }
-      select.field { padding: 8px; font-size: 14px; }
+      select.field { padding: 6px 8px; font-size: 14px; }
       .field:disabled { opacity: 0.55; }
       .side-block label { display: block; font-size: 13px; font-weight: 600; color: var(--dim); margin-bottom: 10px; }
       .side-block label:last-child { margin-bottom: 0; }
       .side-block label .field { margin-top: 4px; }
 
       /* ---------- Pareto lists ---------- */
-      .pareto { display: flex; flex-direction: column; gap: 2px; }
+      .pareto { display: flex; flex-direction: column; gap: 1px; }
       .pareto-row {
         position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px;
         width: 100%; border: 0; background: none; cursor: pointer; font-family: inherit;
-        padding: 2px 8px; border-radius: 6px; text-align: left; overflow: hidden;
+        padding: 1px 8px; border-radius: 6px; text-align: left; overflow: hidden; line-height: 1.25;
       }
       .pareto-row .bar {
         position: absolute; left: 0; top: 0; bottom: 0;
@@ -130,10 +130,10 @@
       .pareto-row.zero .pname, .pareto-row.zero .pcount { opacity: 0.45; }
       .pareto-row:disabled { opacity: 0.55; cursor: default; }
 
-      .pill-row { display: flex; flex-direction: column; gap: 6px; }
+      .pill-row { display: flex; flex-direction: column; gap: 4px; }
       .pill {
         border: 0; cursor: pointer; border-radius: 999px; width: 100%;
-        padding: 6px 12px; font-size: 13px; font-weight: 500; font-family: inherit;
+        padding: 4px 12px; font-size: 13px; font-weight: 500; font-family: inherit;
         background: var(--bg); color: var(--dim); text-align: left;
         display: flex; justify-content: space-between; gap: 8px;
       }
