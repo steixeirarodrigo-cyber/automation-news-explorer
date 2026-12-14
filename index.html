@@ -304,6 +304,10 @@
           <div class="pareto" id="categoryPareto"></div>
           <button type="button" class="clear-btn" id="clearFiltersBtn" hidden>Clear filters</button>
         </div>
+        <div class="side-block">
+          <p class="side-title">Sub-labels</p>
+          <div class="pareto" id="sublabelPareto"></div>
+        </div>
         <div class="side-block" aria-label="Add news by link">
           <p class="side-title">Add news by link</p>
           <div class="panel-body">
@@ -542,7 +546,8 @@
         groupByIndustry: false,
         industry: "all",
         company: "all",
-        cats: {}
+        cats: {},
+        subs: {}
       };
 
       var els = {
@@ -553,6 +558,7 @@
         companySelect: document.getElementById("companySelect"),
         companyPareto: document.getElementById("companyPareto"),
         categoryPareto: document.getElementById("categoryPareto"),
+        sublabelPareto: document.getElementById("sublabelPareto"),
         industryRow: document.getElementById("industryRow"),
         groupToggle: document.getElementById("groupToggle"),
         clearBtn: document.getElementById("clearFiltersBtn"),
@@ -571,6 +577,14 @@
           var catKeys = Object.keys(state.cats);
           if (catKeys.length > 0 && !state.cats[item.category]) return false;
         }
+        if (skip !== "sublabel") {
+          var subKeys = Object.keys(state.subs);
+          if (subKeys.length > 0) {
+            var anySub = false;
+            (item.tags || []).forEach(function (t) { if (state.subs[t]) anySub = true; });
+            if (!anySub) return false;
+          }
+        }
         if (q && (item.title + " " + item.summary + " " + item.companyTopic + " " + item.source).toLowerCase().indexOf(q) < 0) return false;
         return true;
       }
@@ -582,7 +596,7 @@
       function hasFilters() {
         return state.search.trim() !== "" || state.windowKey !== "all" ||
           state.industry !== "all" || state.company !== "all" ||
-          Object.keys(state.cats).length > 0;
+          Object.keys(state.cats).length > 0 || Object.keys(state.subs).length > 0;
       }
 
       // ---------- Rendering ----------
@@ -685,6 +699,34 @@
           btn.addEventListener("click", function () {
             var c = btn.getAttribute("data-cat");
             if (state.cats[c]) delete state.cats[c]; else state.cats[c] = true;
+            render();
+          });
+        });
+
+        // Sub-labels: counts over items matching everything EXCEPT the sub-label filter.
+        var subCount = {};
+        state.items.forEach(function (i) {
+          if (matches(i, "sublabel")) {
+            (i.tags || []).forEach(function (t) { subCount[t] = (subCount[t] || 0) + 1; });
+          }
+        });
+        var subEntries = sortedCounts(AREA_COLUMNS.slice(), subCount);
+        var subHtml = "";
+        var subMax = 0;
+        subEntries.forEach(function (e) { if (e.count > subMax) subMax = e.count; });
+        subEntries.forEach(function (e) {
+          var pct = subMax > 0 ? Math.round((e.count / subMax) * 100) : 0;
+          subHtml += '<button type="button" class="pareto-row' + (e.count === 0 ? " zero" : "") + '" data-sub="' +
+            esc(e.name) + '" aria-pressed="' + (state.subs[e.name] ? "true" : "false") + '">' +
+            '<span class="bar" style="width:' + pct + '%"></span>' +
+            '<span class="pname">' + esc(e.name) + "</span>" +
+            '<span class="pcount">' + e.count + "</span></button>";
+        });
+        els.sublabelPareto.innerHTML = subHtml;
+        Array.prototype.forEach.call(els.sublabelPareto.querySelectorAll("[data-sub]"), function (btn) {
+          btn.addEventListener("click", function () {
+            var s = btn.getAttribute("data-sub");
+            if (state.subs[s]) delete state.subs[s]; else state.subs[s] = true;
             render();
           });
         });
@@ -801,6 +843,7 @@
         state.industry = "all";
         state.company = "all";
         state.cats = {};
+        state.subs = {};
         els.search.value = "";
         els.windowSelect.value = "all";
         els.companySelect.value = "all";
